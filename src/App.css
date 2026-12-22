@@ -312,6 +312,37 @@
   line-height: 1.7;
 }
 
+.prompt-textarea--invalid {
+  border-color: var(--danger);
+  box-shadow: inset 2px 2px 0 var(--danger);
+}
+
+.prompt-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 8px;
+  font-family: var(--font-small);
+  font-size: 12px;
+}
+
+.prompt-error {
+  color: var(--danger);
+  line-height: 1.5;
+}
+
+.prompt-counter {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #4b4838;
+}
+
+.prompt-counter--over {
+  color: var(--danger);
+  font-weight: 700;
+}
+
 .btn-generate {
   height: 56px;
   padding: 0 26px;
