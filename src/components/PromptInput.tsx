@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePromptHistory } from '../hooks/usePromptHistory';
 import { MAX_PROMPT_LENGTH, validatePrompt } from '../utils/validatePrompt';
 
 interface PromptInputProps {
@@ -18,15 +19,17 @@ const EXAMPLES = [
 export function PromptInput({ onGenerate, isLoading }: PromptInputProps) {
   const [prompt, setPrompt] = useState('');
   const validation = validatePrompt(prompt);
+  const { history, addPrompt, clearHistory } = usePromptHistory();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (prompt.trim() && validation.valid && !isLoading) {
+      addPrompt(prompt);
       onGenerate(prompt.trim());
     }
   };
 
-  const handleExampleClick = (example: string) => {
+  const fillPrompt = (example: string) => {
     setPrompt(example);
   };
 
@@ -80,13 +83,36 @@ export function PromptInput({ onGenerate, isLoading }: PromptInputProps) {
           <button
             key={example}
             className="example-chip"
-            onClick={() => handleExampleClick(example)}
+            onClick={() => fillPrompt(example)}
             type="button"
           >
             {example}
           </button>
         ))}
       </div>
+      {history.length > 0 && (
+        <div className="prompt-history">
+          <div className="history-header">
+            <span className="examples-label">최근 프롬프트</span>
+            <button type="button" className="btn btn-history-clear" onClick={clearHistory}>
+              기록 삭제
+            </button>
+          </div>
+          <ul className="history-list">
+            {history.map((item) => (
+              <li key={item}>
+                <button
+                  type="button"
+                  className="history-item"
+                  onClick={() => fillPrompt(item)}
+                >
+                  {item}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       </div>
     </div>
   );
