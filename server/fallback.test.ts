@@ -39,4 +39,15 @@ describe('withModelFallback', () => {
     await expect(withModelFallback([], attempt)).rejects.toThrow();
     expect(attempt).not.toHaveBeenCalled();
   });
+
+  it('shouldFallback이 false를 돌려준 에러는 다음 모델로 넘어가지 않고 바로 던진다', async () => {
+    const attempt = vi.fn(async () => {
+      throw new Error('잘렸습니다');
+    });
+
+    await expect(
+      withModelFallback(['a', 'b'], attempt, () => false),
+    ).rejects.toThrow('잘렸습니다');
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
 });

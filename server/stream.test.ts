@@ -145,6 +145,29 @@ describe('스트림 에러 처리', () => {
   it('Google 청크가 JSON이 아니면 상태 코드 없는 고정 파싱 메시지로 던진다', () => {
     expect(() => parseGoogleEvent('<html>')).toThrow('Upstream stream parse error');
   });
+
+  it('Anthropic rate_limit 에러 이벤트는 429 메시지로 던진다', () => {
+    const payload = JSON.stringify({
+      type: 'error',
+      error: { type: 'rate_limit_error', message: 'Too many' },
+    });
+    expect(() => parseAnthropicEvent(payload)).toThrow(/429/);
+  });
+
+  it('그 밖의 Anthropic 에러 이벤트는 일반 스트림 에러로 던진다', () => {
+    const payload = JSON.stringify({
+      type: 'error',
+      error: { type: 'api_error', message: 'boom' },
+    });
+    expect(() => parseAnthropicEvent(payload)).toThrow('Claude API stream error');
+  });
+
+  it('Google 여러 part의 텍스트를 이어 붙인다', () => {
+    const payload = JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'a' }, { text: 'b' }] } }],
+    });
+    expect(parseGoogleEvent(payload)).toEqual({ text: 'ab' });
+  });
 });
 
 describe('runGenerateStream', () => {

@@ -1,6 +1,6 @@
 // 스트리밍(SSE) 입출력을 다루는 순수 함수들. 부수효과(Bun.serve 등)가 없다.
 
-import { toClientError } from './errors';
+import { toClientError, EMPTY_OUTPUT_MESSAGE } from './errors';
 
 /**
  * 버퍼에서 완성된 `data:` 줄의 payload를 꺼낸다.
@@ -143,7 +143,7 @@ export async function runGenerateStream(
   try {
     await generate(hooks);
     if (accumulated.trim() === '') {
-      send({ type: 'error', error: '생성된 코드가 비어 있습니다.' });
+      send({ type: 'error', error: EMPTY_OUTPUT_MESSAGE });
       return;
     }
     send({ type: 'done', code: finalize(accumulated) });
