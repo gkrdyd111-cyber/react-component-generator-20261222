@@ -408,6 +408,64 @@
   transform: translate(2px, 2px);
 }
 
+/* ── 최근 프롬프트 ──────────────────────────── */
+
+.prompt-history {
+  margin-top: 22px;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.btn-history-clear {
+  min-height: 28px;
+  padding: 0 10px;
+  font-family: var(--font-small);
+  font-size: 12px;
+}
+
+.btn-history-clear:hover:not(:disabled) {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 190px;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: inset 2px 2px 0 var(--plastic-dark);
+}
+
+.history-item {
+  width: 100%;
+  padding: 6px 10px;
+  overflow: hidden;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 0;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-item:hover {
+  background: var(--accent);
+  border-color: var(--ink);
+}
+
 /* ── 오류 / 로딩 ────────────────────────────── */
 
 .error-banner {
