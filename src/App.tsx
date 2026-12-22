@@ -29,8 +29,16 @@ function App() {
     anthropic: false,
     google: false,
   });
-  const { components, isLoading, error, generate, removeComponent, clearAll } =
-    useComponentGenerator();
+  const {
+    components,
+    isLoading,
+    error,
+    streamingPrompt,
+    streamingCode,
+    generate,
+    removeComponent,
+    clearAll,
+  } = useComponentGenerator();
 
   useEffect(() => {
     fetch('/api/config')
@@ -176,7 +184,7 @@ function App() {
             </div>
           )}
 
-          {isLoading && (
+          {isLoading && !streamingCode && (
             <div className="loading-card" role="status">
               <p>컴포넌트를 생성하고 있습니다...</p>
               <div className="loading-bar" aria-hidden="true" />
@@ -184,6 +192,22 @@ function App() {
           )}
 
           <div className="results-grid">
+            {isLoading && streamingCode && (
+              <ComponentCard
+                key="streaming"
+                component={{
+                  id: 'streaming',
+                  prompt: streamingPrompt,
+                  code: streamingCode,
+                  createdAt: new Date(),
+                }}
+                onRemove={() => {}}
+                onRegenerate={handleGenerate}
+                isLoading={isLoading}
+                isStreaming
+                defaultTab="code"
+              />
+            )}
             {components.map((component) => (
               <ComponentCard
                 key={component.id}
