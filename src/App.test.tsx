@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 
@@ -73,5 +73,48 @@ describe('App 설정 저장', () => {
     localStorage.setItem('rcg:apiKeys', JSON.stringify(['not', 'an', 'object']));
     render(<App />);
     expect(keyInput()).toHaveValue('');
+  });
+});
+
+describe('App 스트리밍 전환', () => {
+  it('생성 중에는 코드 탭의 실시간 카드를 보이고, 완료되면 미리보기 탭의 카드로 바뀐다', async () => {
+    const user = userEvent.setup();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    const enc = new TextEncoder();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/config') {
+          return { ok: true, json: async () => ({ envKeys: { anthropic: true, google: true } }) };
+        }
+        return { ok: true, body };
+      }),
+    );
+
+    render(<App />);
+    await user.type(
+      screen.getByPlaceholderText(/예: 고객 목록/),
+      '검색 필터 바',
+    );
+    await user.click(screen.getByRole('button', { name: '컴포넌트 생성' }));
+
+    controller.enqueue(enc.encode('data: {"type":"delta","text":"const A"}\n\n'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: '실시간 생성 중' })).toBeInTheDocument(),
+    );
+    expect(screen.getByRole('tab', { name: '코드' })).toHaveAttribute('aria-selected', 'true');
+
+    controller.enqueue(enc.encode('data: {"type":"done","code":"render(<b />);"}\n\n'));
+    controller.close();
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: '실시간 생성 중' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('tab', { name: '미리보기' })).toHaveAttribute('aria-selected', 'true');
   });
 });

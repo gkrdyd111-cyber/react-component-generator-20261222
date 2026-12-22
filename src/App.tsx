@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PromptInput } from './components/PromptInput';
 import { ComponentCard } from './components/ComponentCard';
 import { useComponentGenerator } from './hooks/useComponentGenerator';
@@ -29,8 +29,16 @@ function App() {
     anthropic: false,
     google: false,
   });
-  const { components, isLoading, error, generate, removeComponent, clearAll } =
-    useComponentGenerator();
+  const {
+    components,
+    isLoading,
+    error,
+    streamingPrompt,
+    streamingCode,
+    generate,
+    removeComponent,
+    clearAll,
+  } = useComponentGenerator();
 
   useEffect(() => {
     fetch('/api/config')
@@ -41,13 +49,17 @@ function App() {
 
   const hasEnvKey = envKeys[provider];
 
-  const handleGenerate = (prompt: string) => {
-    if (!apiKey.trim() && !hasEnvKey) {
-      alert(`${PROVIDER_CONFIG[provider].label} API 키를 입력하거나 .env에 설정해주세요.`);
-      return;
-    }
-    generate(prompt, apiKey || undefined, provider);
-  };
+  // 카드에 내려가는 콜백이므로 안정된 참조를 유지해 memo가 동작하게 한다.
+  const handleGenerate = useCallback(
+    (prompt: string) => {
+      if (!apiKey.trim() && !hasEnvKey) {
+        alert(`${PROVIDER_CONFIG[provider].label} API 키를 입력하거나 .env에 설정해주세요.`);
+        return;
+      }
+      generate(prompt, apiKey || undefined, provider);
+    },
+    [apiKey, hasEnvKey, provider, generate],
+  );
 
   const handleProviderChange = (newProvider: Provider) => {
     setProvider(newProvider);
@@ -176,7 +188,7 @@ function App() {
             </div>
           )}
 
-          {isLoading && (
+          {isLoading && !streamingCode && (
             <div className="loading-card" role="status">
               <p>컴포넌트를 생성하고 있습니다...</p>
               <div className="loading-bar" aria-hidden="true" />
@@ -184,6 +196,22 @@ function App() {
           )}
 
           <div className="results-grid">
+            {isLoading && streamingCode && (
+              <ComponentCard
+                key="streaming"
+                component={{
+                  id: 'streaming',
+                  prompt: streamingPrompt,
+                  code: streamingCode,
+                  createdAt: new Date(),
+                }}
+                onRemove={() => {}}
+                onRegenerate={handleGenerate}
+                isLoading={isLoading}
+                isStreaming
+                defaultTab="code"
+              />
+            )}
             {components.map((component) => (
               <ComponentCard
                 key={component.id}

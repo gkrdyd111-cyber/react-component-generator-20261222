@@ -15,11 +15,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mockGenerateOk(code = 'render(<b />)') {
+const encoder = new TextEncoder();
+
+function sseChunk(event: object): Uint8Array {
+  return encoder.encode(`data: ${JSON.stringify(event)}\n\n`);
+}
+
+function streamOf(events: object[]): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const event of events) controller.enqueue(sseChunk(event));
+      controller.close();
+    },
+  });
+}
+
+function mockStream(events: object[]) {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({ ok: true, json: async () => ({ code }) }),
+    vi.fn().mockResolvedValue({ ok: true, body: streamOf(events) }),
   );
+}
+
+function mockGenerateOk(code = 'render(<b />)') {
+  mockStream([
+    { type: 'delta', text: code },
+    { type: 'done', code },
+  ]);
 }
 
 describe('useComponentGenerator 저장', () => {
@@ -80,5 +102,152 @@ describe('useComponentGenerator 저장', () => {
     );
     const { result } = renderHook(() => useComponentGenerator());
     expect(result.current.components).toEqual([]);
+  });
+});
+
+describe('useComponentGenerator 스트리밍', () => {
+  it('delta 이벤트마다 streamingCode에 텍스트가 누적된다', async () => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body }));
+
+    const { result } = renderHook(() => useComponentGenerator());
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.generate('버튼', undefined, 'google');
+    });
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.streamingPrompt).toBe('버튼');
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'delta', text: 'const A' }));
+    });
+    await waitFor(() => expect(result.current.streamingCode).toBe('const A'));
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'delta', text: ' = 1;' }));
+    });
+    await waitFor(() => expect(result.current.streamingCode).toBe('const A = 1;'));
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'done', code: 'const A = 1;\nrender(<A />);' }));
+      controller.close();
+      await pending;
+    });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.streamingCode).toBe('');
+    expect(result.current.components[0].code).toBe('const A = 1;\nrender(<A />);');
+  });
+
+  it('reset 이벤트가 오면 이전 시도의 결과를 버리고 새 결과를 쓴다', async () => {
+    mockStream([
+      { type: 'delta', text: '잘못된 시도' },
+      { type: 'reset' },
+      { type: 'delta', text: 'ok' },
+      { type: 'done', code: 'ok' },
+    ]);
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.components).toHaveLength(1);
+    expect(result.current.components[0].code).toBe('ok');
+  });
+
+  it('reset이 오면 도착 즉시 streamingCode가 비워진다(중간 시점 확인)', async () => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body }));
+
+    const { result } = renderHook(() => useComponentGenerator());
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.generate('p', undefined, 'google');
+    });
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'delta', text: '잘못된 시도' }));
+    });
+    await waitFor(() => expect(result.current.streamingCode).toBe('잘못된 시도'));
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'reset' }));
+    });
+    await waitFor(() => expect(result.current.streamingCode).toBe(''));
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'done', code: 'ok' }));
+      controller.close();
+      await pending;
+    });
+    expect(result.current.components[0].code).toBe('ok');
+  });
+
+  it('네트워크 오류(fetch reject)면 error를 설정하고 스트리밍 상태를 비운다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('Failed to fetch');
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.streamingPrompt).toBe('');
+    expect(result.current.streamingCode).toBe('');
+  });
+
+  it('응답 본문이 없으면 error를 설정한다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: null }));
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('생성 응답을 읽을 수 없습니다.');
+  });
+
+  it('error 이벤트면 error를 설정하고 컴포넌트를 추가하지 않는다', async () => {
+    mockStream([{ type: 'error', error: 'boom' }]);
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('boom');
+    expect(result.current.components).toEqual([]);
+  });
+
+  it('done 없이 스트림이 끝나면 중간에 끊겼다는 error를 설정한다', async () => {
+    mockStream([{ type: 'delta', text: 'const' }]);
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('생성이 중간에 끊겼습니다.');
+    expect(result.current.components).toEqual([]);
+  });
+
+  it('HTTP 오류 응답이면 서버가 준 메시지를 error로 설정한다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: async () => ({ error: 'API key is required' }),
+      }),
+    );
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('API key is required');
+    expect(result.current.components).toEqual([]);
+  });
+
+  it('HTTP 오류 본문이 JSON이 아니어도 깨지지 않고 기본 메시지를 설정한다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: async () => {
+          throw new SyntaxError('Unexpected token <');
+        },
+      }),
+    );
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('Failed to generate component');
   });
 });

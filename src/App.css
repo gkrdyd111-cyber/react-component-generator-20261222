@@ -747,6 +747,26 @@
   line-height: 1.7;
 }
 
+.code-block--streaming {
+  max-height: 480px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.stream-cursor {
+  display: inline-block;
+  margin-left: 2px;
+  color: #ffd166;
+  animation: stream-blink 0.9s steps(1) infinite;
+}
+
+@keyframes stream-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 /* ── 반응형 ─────────────────────────────────── */
 
 @media (max-width: 1080px) {
