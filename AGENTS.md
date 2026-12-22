@@ -32,6 +32,7 @@ Tech Stack: React 19, TypeScript, Vite, Bun(API 서버), react-live, Vitest, gal
 - 포트 3002는 두 곳에 중복되어 있다(`server/index.ts:139`, `vite.config.ts:79`). 바꾸면 둘 다 바꾼다.
 - UI 문구는 한국어다. 문구를 바꾸면 테스트가 버튼 이름으로 요소를 찾으므로(`src/components/PromptInput.test.tsx:9`, `:27`의 '컴포넌트 생성', '생성 중...') 테스트를 함께 수정한다.
 - 순수 로직은 `server/generator.ts`, `server/fallback.ts`처럼 부수효과 없는 파일에 두고 테스트를 붙인다. 이 분리가 이 저장소의 테스트 경계다(`server/generator.ts:1-2` 주석).
+- 코드를 생성·수정하는 작업을 마치면 완료 보고 전에 `evaluator` 서브 에이전트(`.claude/agents/evaluator.md`)를 호출한다. 프롬프트에 요구사항과 변경한 파일 경로 목록을 넘기고, 지적을 반영하거나 반박 근거를 적은 뒤 `bun run test`, `bun run lint`, `bun run build`를 돌린다. evaluator는 읽기 전용이라 실행 결과는 검증하지 못한다.
 
 ## Standards and References
 
