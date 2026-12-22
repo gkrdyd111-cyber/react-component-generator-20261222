@@ -156,6 +156,56 @@ describe('useComponentGenerator 스트리밍', () => {
     expect(result.current.components[0].code).toBe('ok');
   });
 
+  it('reset이 오면 도착 즉시 streamingCode가 비워진다(중간 시점 확인)', async () => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body }));
+
+    const { result } = renderHook(() => useComponentGenerator());
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.generate('p', undefined, 'google');
+    });
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'delta', text: '잘못된 시도' }));
+    });
+    await waitFor(() => expect(result.current.streamingCode).toBe('잘못된 시도'));
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'reset' }));
+    });
+    await waitFor(() => expect(result.current.streamingCode).toBe(''));
+
+    await act(async () => {
+      controller.enqueue(sseChunk({ type: 'done', code: 'ok' }));
+      controller.close();
+      await pending;
+    });
+    expect(result.current.components[0].code).toBe('ok');
+  });
+
+  it('네트워크 오류(fetch reject)면 error를 설정하고 스트리밍 상태를 비운다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('Failed to fetch');
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.streamingPrompt).toBe('');
+    expect(result.current.streamingCode).toBe('');
+  });
+
+  it('응답 본문이 없으면 error를 설정한다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: null }));
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('p', undefined, 'google'));
+    expect(result.current.error).toBe('생성 응답을 읽을 수 없습니다.');
+  });
+
   it('error 이벤트면 error를 설정하고 컴포넌트를 추가하지 않는다', async () => {
     mockStream([{ type: 'error', error: 'boom' }]);
     const { result } = renderHook(() => useComponentGenerator());

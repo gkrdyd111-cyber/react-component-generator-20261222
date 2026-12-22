@@ -7,6 +7,18 @@ describe('consumeSSE (클라이언트)', () => {
     expect(result.payloads).toEqual(['{"type":"reset"}']);
     expect(result.rest).toBe('data: {"ty');
   });
+
+  it('CRLF 줄바꿈도 처리한다', () => {
+    const result = consumeSSE('data: x\r\n\r\n');
+    expect(result.payloads).toEqual(['x']);
+    expect(result.rest).toBe('');
+  });
+
+  it('끝에 줄바꿈이 없는 마지막 줄은 rest에 남긴다', () => {
+    const result = consumeSSE('data: x\n\ndata: y');
+    expect(result.payloads).toEqual(['x']);
+    expect(result.rest).toBe('data: y');
+  });
 });
 
 describe('parseStreamEvent', () => {
@@ -38,5 +50,13 @@ describe('parseStreamEvent', () => {
   it('알 수 없는 타입이나 잘못된 JSON은 null을 돌려준다', () => {
     expect(parseStreamEvent('{"type":"unknown"}')).toBeNull();
     expect(parseStreamEvent('not json')).toBeNull();
+  });
+
+  it('delta의 text가 문자열이 아니면 null을 돌려준다', () => {
+    expect(parseStreamEvent('{"type":"delta","text":42}')).toBeNull();
+  });
+
+  it('done의 code가 문자열이 아니면 null을 돌려준다', () => {
+    expect(parseStreamEvent('{"type":"done","code":{}}')).toBeNull();
   });
 });

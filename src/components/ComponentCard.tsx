@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { GeneratedComponent } from '../types';
 import { LivePreview } from './LivePreview';
 import { CodeView } from './CodeView';
@@ -15,7 +15,7 @@ interface ComponentCardProps {
 
 type Tab = 'preview' | 'code';
 
-export function ComponentCard({
+function ComponentCardBase({
   component,
   onRemove,
   onRegenerate,
@@ -25,10 +25,14 @@ export function ComponentCard({
 }: ComponentCardProps) {
   const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
   const [previewKey, setPreviewKey] = useState(0);
-  const createdAt = component.createdAt.toLocaleTimeString('ko-KR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const createdAt = useMemo(
+    () =>
+      component.createdAt.toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    [component.createdAt],
+  );
 
   return (
     <div className="win component-card">
@@ -95,3 +99,6 @@ export function ComponentCard({
     </div>
   );
 }
+
+// 스트리밍 중 App이 delta마다 다시 그려져도, props가 같은 완료 카드는 다시 그리지 않는다.
+export const ComponentCard = memo(ComponentCardBase);
