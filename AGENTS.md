@@ -24,6 +24,7 @@ Tech Stack: React 19, TypeScript, Vite, Bun(API 서버), react-live, Vitest, gal
 - API 키를 응답, 로그, 에러 메시지로 클라이언트에 내보내지 않는다. `/api/config`는 키 존재 여부(boolean)만 반환한다(`server/index.ts:148-153`).
 - Google API 키는 URL 쿼리에 들어간다(`server/index.ts:99`). 이 `url`이나 `fetch` 에러 객체를 로그하거나 에러 메시지에 넣지 않는다. 현재 에러는 상태 코드만 담는다(`server/index.ts:86`, `server/index.ts:112`).
 - `.env`는 커밋하지 않는다(`.gitignore`). 워크트리 복사 대상은 `.worktreeinclude`가 관리한다.
+- 민감 파일(`.env`, `.env.*`, `*credential*`, `*secret*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.ssh/`, `.aws/` 등)은 읽지도, 수정하지도, 복사하지도 않는다. Read/Edit뿐 아니라 `cat`, `Get-Content`, `grep`, `printenv`, `env` 같은 셸 우회도 금지다. 이 규칙은 `.claude/settings.json`의 `permissions.deny`가 강제하며, 규칙을 추가·삭제할 때는 둘을 함께 수정한다. 막힌 작업을 다른 도구나 스크립트로 우회하지 말고 사용자에게 보고한다. 키 설정이 필요하면 `.env.example`에 변수 이름만 적고 값은 사용자가 직접 넣게 안내한다.
 - `server/index.ts`를 테스트에서 import하지 않는다. import 즉시 `Bun.serve`가 3002 포트를 연다(`server/index.ts:138`).
 
 ### Do and Don't
